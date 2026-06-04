@@ -7,7 +7,7 @@ on:
 
 
 permissions:
-  contents: write       # ✅ required for API to trigger new workflow runs
+  contents: write
 
 jobs:
   runtests:
@@ -31,32 +31,45 @@ jobs:
           distribution: temurin
           java-version: 17
 
-      - name: Set up Chrome
+      # ---------------------------
+      # FIX 1: Remove old geckodriver
+      # ---------------------------
+      - name: Remove old geckodriver (IMPORTANT FIX)
+        run: |
+          sudo rm -f /usr/bin/geckodriver || true
+
+      # ---------------------------
+      # Install Firefox
+      # ---------------------------
+      - name: Install Firefox
         run: |
           sudo apt-get update
-          sudo apt-get install -y wget unzip
-          wget -q -O - https://dl.google.com/linux/linux_signing_key.pub | sudo apt-key add -
-          echo "deb [arch=amd64] http://dl.google.com/linux/chrome/deb/ stable main" | sudo tee /etc/apt/sources.list.d/google-chrome.list
-          sudo apt-get update
-          sudo apt-get install -y google-chrome-stable
+          sudo apt-get install -y firefox
 
-      - name: Download ChromeDriver
+      # ---------------------------
+      # OPTIONAL: Selenium will manage driver
+      # ---------------------------
+
+      - name: Verify browser setup
         run: |
-          CHROME_DRIVER_VERSION=$(curl -sS chromedriver.storage.googleapis.com/LATEST_RELEASE)
-          wget -N https://chromedriver.storage.googleapis.com/$CHROME_DRIVER_VERSION/chromedriver_linux64.zip
-          unzip -o chromedriver_linux64.zip
-          sudo mv chromedriver /usr/local/bin/
-          sudo chmod +x /usr/local/bin/chromedriver
+          firefox --version || true
+          which firefox || true
 
-      - name: Set up Maven
+      # ---------------------------
+      # Set up Maven
+      # ---------------------------
+      - name: Install Maven
         run: sudo apt-get install -y maven
 
+      # ---------------------------
+      # Run Tests with Retry
+      # ---------------------------
       - name: Retry loop for Maven tests
-        id: retry
         run: |
           for i in {1..2}; do
             echo "Attempt $i"
             mvn test && break
+
             if [ $i -lt 2 ]; then
               echo "Test failed. Retrying..."
               sleep 120
