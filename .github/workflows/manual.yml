@@ -4,8 +4,7 @@ on:
   workflow_dispatch:    # allow manual trigger
   repository_dispatch:  # allow self re-trigger
     types: [rerun_filter_flow]
-  schedule:             # scheduled runs
-    - cron: '*/25 * * * *'   # every 15 minutes
+
 
 permissions:
   contents: write       # ✅ required for API to trigger new workflow runs
@@ -66,15 +65,3 @@ jobs:
               exit 1
             fi
           done
-
-      - name: Re-trigger same workflow
-        if: success()
-        run: |
-          echo "Re-triggering workflow..."
-          # optional delay before next run
-          sleep 600  # wait 10 minutes before next run (adjust as needed)
-          curl -X POST \
-            -H "Accept: application/vnd.github+json" \
-            -H "Authorization: Bearer ${{ secrets.GITHUB_TOKEN }}" \
-            https://api.github.com/repos/${{ github.repository }}/dispatches \
-            -d '{"event_type": "rerun_filter_flow"}'
