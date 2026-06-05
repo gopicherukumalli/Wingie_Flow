@@ -155,13 +155,13 @@ public class Wingie {
 	            	    scaleFactor = 0.40;
 	            	}
 	            FirefoxOptions options = new FirefoxOptions();
-				options.addPreference("layout.css.devPixelsPerPx", String.valueOf(scaleFactor));
-				options.addPreference("permissions.default.image", 2);
-				//options.addArguments("--headless");
-				driver = new FirefoxDriver(options);
-				driver.manage().window().maximize();
-				driver.manage().timeouts().implicitlyWait(2, TimeUnit.SECONDS);
-				driver.manage().deleteAllCookies();
+	    		options.addPreference("layout.css.devPixelsPerPx", "0.3");
+	    		options.addPreference("permissions.default.image", 2);
+	    		options.addArguments("--headless");
+	    		driver = new FirefoxDriver(options);
+	    		driver.manage().window().maximize();
+	    		driver.manage().timeouts().implicitlyWait(2, TimeUnit.SECONDS);
+	    		driver.manage().deleteAllCookies();
 				
 				
 				
