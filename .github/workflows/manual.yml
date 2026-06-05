@@ -1,13 +1,14 @@
-name: Wingie_Flow
+name: Fltrs_Flow
 
 on:
   workflow_dispatch:    # allow manual trigger
   repository_dispatch:  # allow self re-trigger
     types: [rerun_filter_flow]
-
+  schedule:             # scheduled runs
+    - cron: '*/25 * * * *'   # every 15 minutes
 
 permissions:
-  contents: write
+  contents: write       # ✅ required for API to trigger new workflow runs
 
 jobs:
   runtests:
@@ -31,45 +32,32 @@ jobs:
           distribution: temurin
           java-version: 17
 
-      # ---------------------------
-      # FIX 1: Remove old geckodriver
-      # ---------------------------
-      - name: Remove old geckodriver (IMPORTANT FIX)
-        run: |
-          sudo rm -f /usr/bin/geckodriver || true
-
-      # ---------------------------
-      # Install Firefox
-      # ---------------------------
-      - name: Install Firefox
+      - name: Set up Chrome
         run: |
           sudo apt-get update
-          sudo apt-get install -y firefox
+          sudo apt-get install -y wget unzip
+          wget -q -O - https://dl.google.com/linux/linux_signing_key.pub | sudo apt-key add -
+          echo "deb [arch=amd64] http://dl.google.com/linux/chrome/deb/ stable main" | sudo tee /etc/apt/sources.list.d/google-chrome.list
+          sudo apt-get update
+          sudo apt-get install -y google-chrome-stable
 
-      # ---------------------------
-      # OPTIONAL: Selenium will manage driver
-      # ---------------------------
-
-      - name: Verify browser setup
+      - name: Download ChromeDriver
         run: |
-          firefox --version || true
-          which firefox || true
+          CHROME_DRIVER_VERSION=$(curl -sS chromedriver.storage.googleapis.com/LATEST_RELEASE)
+          wget -N https://chromedriver.storage.googleapis.com/$CHROME_DRIVER_VERSION/chromedriver_linux64.zip
+          unzip -o chromedriver_linux64.zip
+          sudo mv chromedriver /usr/local/bin/
+          sudo chmod +x /usr/local/bin/chromedriver
 
-      # ---------------------------
-      # Set up Maven
-      # ---------------------------
-      - name: Install Maven
+      - name: Set up Maven
         run: sudo apt-get install -y maven
 
-      # ---------------------------
-      # Run Tests with Retry
-      # ---------------------------
       - name: Retry loop for Maven tests
+        id: retry
         run: |
           for i in {1..2}; do
             echo "Attempt $i"
             mvn test && break
-
             if [ $i -lt 2 ]; then
               echo "Test failed. Retrying..."
               sleep 120
@@ -78,3 +66,15 @@ jobs:
               exit 1
             fi
           done
+
+      - name: Re-trigger same workflow
+        if: success()
+        run: |
+          echo "Re-triggering workflow..."
+          # optional delay before next run
+          sleep 600  # wait 10 minutes before next run (adjust as needed)
+          curl -X POST \
+            -H "Accept: application/vnd.github+json" \
+            -H "Authorization: Bearer ${{ secrets.GITHUB_TOKEN }}" \
+            https://api.github.com/repos/${{ github.repository }}/dispatches \
+            -d '{"event_type": "rerun_filter_flow"}'
